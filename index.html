@@ -13,6 +13,13 @@
 <section class="panel"><h2>Funktionen</h2><p class="muted">NPCs erstellen, einzeln starten oder stoppen, alle gleichzeitig steuern und ihre Demo-Aktionen im Protokoll verfolgen. Die Liste wird auf diesem Gerät lokal gespeichert. Es werden keine Zugangsdaten benötigt.</p></section>
 </div>
 <section class="panel" style="grid-column:1/-1">
+ <div class="head"><h2>Begleit-Bot & gemeinsames Vorfall-Board</h2><span class="pill">Alle Bots informiert</span></div>
+ <p class="muted">Schreibe deinem Begleit-Bot, was du selbst beobachtet hast. Der Vorfall erscheint für alle deine lokalen NPCs im gemeinsamen Board. Die Bots senden keine Meldungen und kontaktieren keine Roblox-Spieler.</p>
+ <div class="field"><label for="companionMessage">Nachricht an deinen Begleit-Bot</label><textarea id="companionMessage" maxlength="1200" rows="3" placeholder="z. B. Spielername hat im Chat wiederholt andere beleidigt …" style="width:100%;background:#0c1527;color:#fff;border:1px solid #354564;border-radius:10px;padding:10px;font:inherit"></textarea></div>
+ <div class="actions"><button id="shareIncident" class="primary">Vorfall mit allen Bots teilen</button><button id="clearIncidents" class="stop">Board leeren</button></div>
+ <div id="incidentBoard" class="log" aria-live="polite" style="margin-top:12px">Noch keine Vorfälle eingetragen.</div>
+</section>
+<section class="panel" style="grid-column:1/-1">
  <div class="head"><h2>Moderationsfälle dokumentieren</h2><span class="pill">Nur manuelle Prüfung</span></div>
  <p class="muted">Trage nur konkrete, selbst beobachtete Vorfälle ein. Dieses Werkzeug prüft keine Roblox-Spieler und sendet keine Meldungen. Es erstellt einen Bericht, den du vor dem Einreichen selbst kontrollieren kannst.</p>
  <div class="field"><label for="caseUser">Roblox-Nutzername (optional)</label><input id="caseUser" maxlength="30" placeholder="Nutzername"></div>
@@ -28,5 +35,10 @@
 $('makeReport').onclick=()=>{const user=$('caseUser').value.trim(),kind=$('caseType').value,when=$('caseWhen').value.trim(),details=$('caseDetails').value.trim();if(!details){$('caseDetails').focus();return}const report=['ROBLOX – MANUELLER MODERATIONSBERICHT','Nutzername: '+(user||'Nicht angegeben'),'Kategorie: '+kind,'Zeitpunkt: '+(when||'Nicht angegeben'),'Beschreibung:',details,'','Erstellt: '+new Date().toLocaleString('de-DE'),'Hinweis: Dieser Bericht wurde nicht an Roblox gesendet. Angaben vor dem Einreichen selbst prüfen.'].join('\n');$('reportOutput').value=report;log('Ein Moderationsbericht wurde lokal erstellt (nicht gesendet).')};
 $('copyReport').onclick=async()=>{const value=$('reportOutput').value;if(!value){log('Erstelle zuerst einen Bericht.');return}try{await navigator.clipboard.writeText(value);log('Bericht in die Zwischenablage kopiert.')}catch{ $('reportOutput').focus();$('reportOutput').select();log('Automatisches Kopieren nicht verfügbar – Bericht bitte manuell kopieren.')}};
 $('clearReport').onclick=()=>{['caseUser','caseWhen','caseDetails','reportOutput'].forEach(id=>$(id).value='');log('Berichtsfelder zurückgesetzt.')};
-render();log('Simulation bereit.');})();
+const incidents=[];
+function renderIncidents(){$('incidentBoard').innerHTML=incidents.length?incidents.map((x,i)=>'<div><b>Vorfall '+(incidents.length-i)+'</b> · '+safe(x.time)+'<br>'+safe(x.message)+'</div>').join(''):'Noch keine Vorfälle eingetragen.'}
+$('shareIncident').onclick=()=>{const message=$('companionMessage').value.trim();if(!message){$('companionMessage').focus();return}const item={message,time:new Date().toLocaleString('de-DE')};incidents.unshift(item);incidents.splice(30);$('caseDetails').value=message;$('caseWhen').value=item.time;renderIncidents();log('Begleit-Bot hat den Vorfall aufgenommen.');if(bots.length){bots.forEach(b=>log('Bot „'+b.name+'“ hat den gemeinsamen Vorfall-Eintrag erhalten.'))}else{log('Der Eintrag ist im gemeinsamen Board gespeichert. Erstelle NPCs, damit sie ebenfalls dort angezeigt werden.')}$('companionMessage').value=''};
+$('clearIncidents').onclick=()=>{incidents.length=0;renderIncidents();log('Gemeinsames Vorfall-Board geleert.')};
+
+render();renderIncidents();log('Simulation bereit.');})();
 </script></body></html>
