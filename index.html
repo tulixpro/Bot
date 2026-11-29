@@ -13,6 +13,13 @@
 <section class="panel"><h2>Funktionen</h2><p class="muted">NPCs erstellen, einzeln starten oder stoppen, alle gleichzeitig steuern und ihre Demo-Aktionen im Protokoll verfolgen. Die Liste wird auf diesem Gerät lokal gespeichert. Es werden keine Zugangsdaten benötigt.</p></section>
 </div>
 <section class="panel" style="grid-column:1/-1">
+ <div class="head"><h2>Chat mit deinem Begleit-Bot</h2><span class="pill">Lokaler Demo-Chat</span></div>
+ <p class="muted">Der Begleit-Bot fragt dich Schritt für Schritt nach den Angaben und füllt damit den Bericht aus. Er kann nicht überprüfen, ob eine Aussage stimmt.</p>
+ <div id="chatMessages" class="log" aria-live="polite" style="height:230px;margin-bottom:10px"></div>
+ <div class="field"><label for="chatInput">Deine Nachricht</label><input id="chatInput" maxlength="500" placeholder="Schreib dem Begleit-Bot …"></div>
+ <div class="actions"><button id="sendChat" class="primary">Senden</button><button id="resetChat">Gespräch neu starten</button></div>
+</section>
+<section class="panel" style="grid-column:1/-1">
  <div class="head"><h2>Begleit-Bot & gemeinsames Vorfall-Board</h2><span class="pill">Alle Bots informiert</span></div>
  <p class="muted">Schreibe deinem Begleit-Bot, was du selbst beobachtet hast. Der Vorfall erscheint für alle deine lokalen NPCs im gemeinsamen Board. Die Bots senden keine Meldungen und kontaktieren keine Roblox-Spieler.</p>
  <div class="field"><label for="companionMessage">Nachricht an deinen Begleit-Bot</label><textarea id="companionMessage" maxlength="1200" rows="3" placeholder="z. B. Spielername hat im Chat wiederholt andere beleidigt …" style="width:100%;background:#0c1527;color:#fff;border:1px solid #354564;border-radius:10px;padding:10px;font:inherit"></textarea></div>
@@ -35,10 +42,21 @@
 $('makeReport').onclick=()=>{const user=$('caseUser').value.trim(),kind=$('caseType').value,when=$('caseWhen').value.trim(),details=$('caseDetails').value.trim();if(!details){$('caseDetails').focus();return}const report=['ROBLOX – MANUELLER MODERATIONSBERICHT','Nutzername: '+(user||'Nicht angegeben'),'Kategorie: '+kind,'Zeitpunkt: '+(when||'Nicht angegeben'),'Beschreibung:',details,'','Erstellt: '+new Date().toLocaleString('de-DE'),'Hinweis: Dieser Bericht wurde nicht an Roblox gesendet. Angaben vor dem Einreichen selbst prüfen.'].join('\n');$('reportOutput').value=report;log('Ein Moderationsbericht wurde lokal erstellt (nicht gesendet).')};
 $('copyReport').onclick=async()=>{const value=$('reportOutput').value;if(!value){log('Erstelle zuerst einen Bericht.');return}try{await navigator.clipboard.writeText(value);log('Bericht in die Zwischenablage kopiert.')}catch{ $('reportOutput').focus();$('reportOutput').select();log('Automatisches Kopieren nicht verfügbar – Bericht bitte manuell kopieren.')}};
 $('clearReport').onclick=()=>{['caseUser','caseWhen','caseDetails','reportOutput'].forEach(id=>$(id).value='');log('Berichtsfelder zurückgesetzt.')};
+
+const chatState={step:0,user:'',what:'',when:''},chatHistory=[];
+function addChat(who,msg){chatHistory.push({who,msg});chatHistory.splice(0,40);$('chatMessages').innerHTML=chatHistory.map(x=>'<div><b>'+safe(x.who)+':</b> '+safe(x.msg)+'</div>').join('');$('chatMessages').scrollTop=$('chatMessages').scrollHeight}
+function botPrompt(msg){addChat('Begleit-Bot',msg)}
+function resetChat(){chatState.step=0;chatState.user='';chatState.what='';chatState.when='';chatHistory.length=0;$('chatMessages').innerHTML='';botPrompt('Hallo! Ich helfe dir, deine eigene Beobachtung sachlich zu dokumentieren. Welcher Roblox-Nutzername ist beteiligt? Wenn du ihn nicht kennst, schreib „unbekannt“.')}
+function sendChat(){const value=$('chatInput').value.trim();if(!value)return;$('chatInput').value='';addChat('Du',value);
+ if(chatState.step===0){chatState.user=value.toLowerCase()==='unbekannt'?'':value;chatState.step=1;botPrompt('Was genau hast du selbst beobachtet? Bitte beschreibe nur konkrete Handlungen oder Chat-Inhalte.');return}
+ if(chatState.step===1){chatState.what=value;chatState.step=2;botPrompt('Danke. Wann ist es ungefähr passiert?');return}
+ if(chatState.step===2){chatState.when=value;chatState.step=3;$('caseUser').value=chatState.user;$('caseDetails').value=chatState.what;$('caseWhen').value=chatState.when;$('reportOutput').value='';botPrompt('Ich habe deine Angaben in den Bericht übernommen. Du kannst jetzt unten im Bereich „Moderationsfälle dokumentieren“ die Kategorie auswählen und „Bericht erstellen“ drücken. Bitte prüfe alles selbst. Ich sende nichts an Roblox.');log('Begleit-Bot hat den Chat-Bericht vorbereitet (nicht gesendet).');return}
+ botPrompt('Deine Angaben sind bereits übernommen. Du kannst den Bericht unten prüfen oder „Gespräch neu starten“ wählen.')}
+$('sendChat').onclick=sendChat;$('chatInput').addEventListener('keydown',e=>{if(e.key==='Enter')sendChat()});$('resetChat').onclick=resetChat;
 const incidents=[];
 function renderIncidents(){$('incidentBoard').innerHTML=incidents.length?incidents.map((x,i)=>'<div><b>Vorfall '+(incidents.length-i)+'</b> · '+safe(x.time)+'<br>'+safe(x.message)+'</div>').join(''):'Noch keine Vorfälle eingetragen.'}
 $('shareIncident').onclick=()=>{const message=$('companionMessage').value.trim();if(!message){$('companionMessage').focus();return}const item={message,time:new Date().toLocaleString('de-DE')};incidents.unshift(item);incidents.splice(30);$('caseDetails').value=message;$('caseWhen').value=item.time;renderIncidents();log('Begleit-Bot hat den Vorfall aufgenommen.');if(bots.length){bots.forEach(b=>log('Bot „'+b.name+'“ hat den gemeinsamen Vorfall-Eintrag erhalten.'))}else{log('Der Eintrag ist im gemeinsamen Board gespeichert. Erstelle NPCs, damit sie ebenfalls dort angezeigt werden.')}$('companionMessage').value=''};
 $('clearIncidents').onclick=()=>{incidents.length=0;renderIncidents();log('Gemeinsames Vorfall-Board geleert.')};
 
-render();renderIncidents();log('Simulation bereit.');})();
+render();renderIncidents();resetChat();log('Simulation bereit.');})();
 </script></body></html>
