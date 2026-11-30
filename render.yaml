@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: roblox-incident-desk-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: server
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: roblox-incident-desk-db
+          property: connectionString
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: APP_BASE_URL
+        sync: false
+      - key: ROBLOX_CLIENT_ID
+        sync: false
+      - key: ROBLOX_CLIENT_SECRET
+        sync: false
+      - key: ROBLOX_REDIRECT_URI
+        sync: false
+      - key: ROBLOX_SCOPES
+        value: openid profile
+
+databases:
+  - name: roblox-incident-desk-db
+    databaseName: incident_desk
+    user: incident_desk_user
+    plan: free
+    region: frankfurt
