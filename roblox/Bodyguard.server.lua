@@ -1,22 +1,23 @@
 -- Roblox Studio companion NPC (non-combat).
--- Setup:
--- 1) Put an R15/R6 NPC model named "BodyguardNPC" in ServerStorage.
---    It must contain a Humanoid and HumanoidRootPart.
+-- Install only in an experience you own or are authorized to edit.
+-- 1) Put an R15/R6 rig named "BodyguardNPC" in ServerStorage.
+--    It needs a Humanoid and HumanoidRootPart; its body parts must be unanchored.
 -- 2) Put this Script in ServerScriptService.
--- 3) Replace OWNER_USER_ID with your own Roblox UserId (not your password).
--- This NPC only follows its owner inside YOUR experience. It does not read chat,
--- report players, send messages, or interact with accounts outside the experience.
+-- 3) Replace OWNER_USER_ID with your numeric Roblox UserId (never a password).
+-- This NPC follows only its configured owner in this experience. It does not
+-- read chat, report players, send messages, fight, or control Roblox accounts.
 
 local Players = game:GetService("Players")
 local ServerStorage = game:GetService("ServerStorage")
 
-local OWNER_USER_ID = 0 -- Replace 0 with your numeric Roblox UserId.
+local OWNER_USER_ID = 0 -- Replace with your numeric Roblox UserId.
 local NPC_TEMPLATE_NAME = "BodyguardNPC"
 local FOLLOW_DISTANCE = 6
 local UPDATE_INTERVAL = 0.6
+local FOLLOW_SPEED = 12
 
 if OWNER_USER_ID == 0 then
-    warn("[Bodyguard] Set OWNER_USER_ID in this script before testing.")
+    warn("[Bodyguard] Set OWNER_USER_ID before testing.")
     return
 end
 
@@ -29,60 +30,68 @@ end
 local companion
 local humanoid
 local root
+local spawning = false
 
 local function removeCompanion()
     if companion then
         companion:Destroy()
-        companion = nil
-        humanoid = nil
-        root = nil
     end
+    companion = nil
+    humanoid = nil
+    root = nil
 end
 
-local function spawnFor(player)
+local function spawnForCharacter(character)
+    if spawning then return end
+    spawning = true
     removeCompanion()
 
-    local character = player.Character or player.CharacterAdded:Wait()
     local ownerRoot = character:WaitForChild("HumanoidRootPart", 10)
     if not ownerRoot then
         warn("[Bodyguard] Owner character has no HumanoidRootPart.")
+        spawning = false
         return
     end
 
-    companion = template:Clone()
-    companion.Name = "YourBodyguard"
-    companion.Parent = workspace
-
-    humanoid = companion:FindFirstChildOfClass("Humanoid")
-    root = companion:FindFirstChild("HumanoidRootPart")
-    if not humanoid or not root then
+    local npc = template:Clone()
+    local npcHumanoid = npc:FindFirstChildOfClass("Humanoid")
+    local npcRoot = npc:FindFirstChild("HumanoidRootPart")
+    if not npcHumanoid or not npcRoot then
         warn("[Bodyguard] NPC template needs a Humanoid and HumanoidRootPart.")
-        removeCompanion()
+        npc:Destroy()
+        spawning = false
         return
     end
 
-    root.CFrame = ownerRoot.CFrame * CFrame.new(-FOLLOW_DISTANCE, 0, FOLLOW_DISTANCE)
+    npc.Name = "YourBodyguard"
+    npc.Parent = workspace
+    npc:PivotTo(ownerRoot.CFrame * CFrame.new(-FOLLOW_DISTANCE, 0, FOLLOW_DISTANCE))
+
+    companion = npc
+    humanoid = npcHumanoid
+    root = npcRoot
     humanoid.DisplayName = "Companion"
     humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
-    humanoid.WalkSpeed = 12
-
+    humanoid.WalkSpeed = FOLLOW_SPEED
+    pcall(function()
+        root:SetNetworkOwner(nil)
+    end)
     humanoid.Died:Connect(removeCompanion)
+    spawning = false
 end
 
 local function onPlayer(player)
-    if player.UserId ~= OWNER_USER_ID then
-        return
-    end
+    if player.UserId ~= OWNER_USER_ID then return end
 
-    player.CharacterAdded:Connect(function()
+    player.CharacterAdded:Connect(function(character)
         task.wait(1)
-        if player.Parent == Players then
-            spawnFor(player)
+        if player.Parent == Players and player.Character == character then
+            spawnForCharacter(character)
         end
     end)
 
     if player.Character then
-        task.spawn(spawnFor, player)
+        task.spawn(spawnForCharacter, player.Character)
     end
 end
 
